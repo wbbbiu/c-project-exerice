@@ -1,0 +1,8 @@
+*
+!.gitgnore
+!/
+*.c
+*.h
+makefile
+Makefile
+
