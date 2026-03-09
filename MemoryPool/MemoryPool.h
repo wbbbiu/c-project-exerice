@@ -3,6 +3,10 @@
 #include"Func.h"
 #include"Error.h"
 #include<stdlib.h>
+#include"mempool_port.h"
+#include"mempool_default_config.h"
+#include<stdint.h>
+
 typedef struct MemoryPool MemoryPool;
 typedef struct MemoryPoolOpt MemoryPoolOpt;
 typedef struct MemoryChunk MemoryChunk;
@@ -15,9 +19,15 @@ typedef struct TempListNode TempListNode;
 */
 //侵入式链表
 struct TempListNode{
+    #if MEMPOOL_CHECK_FREE
+    uint8_t state;
+    #endif
     TempListNode *next;
+    TempListNode *pre;
     MemoryChunk *owern;
-    short is_free;
+    #if MEMPOOL_MAGIC
+    uint32_t magic;
+    #endif
 };
 
 //内存池操作，函数表
@@ -27,6 +37,8 @@ struct MemoryPoolOpt{
     int (*free)(MemoryPool*pool,void* obj);
     //销毁内存池
     void (*destory)(MemoryPool**pool);
+    void (*observer)(const MemoryPool *pool);
+   int (*check)(const MemoryPool*pool);
 };
 //数据链存放数据链
 struct MemoryChunk{
@@ -34,16 +46,36 @@ struct MemoryChunk{
     TempListNode node;
     char space[];
 };
+
+typedef struct Observer{
+    
+    size_t alloc_count;//alloc次数
+    size_t free_count;//free次数
+
+    size_t block_current_count;//当前块的数目
+    size_t block_peak_count;//块的数目的峰值
+    size_t free_block_count;//空闲块数
+
+    size_t chunk_current_count;//数据链数当前
+    size_t chunk_peak_count;//数据链数峰值
+}Observer;
+
 //多个数据链组成的内存池
 struct MemoryPool{
+    MemoryPoolOpt opt;
     size_t block_size;
     size_t block_num;
-    MemoryPoolOpt opt;
     size_t chunk_num;
     size_t chunk_idle;
     TempListNode *freelist;
-    TempListNode *data_chunk;
+    TempListNode *free_chunk;
+    TempListNode *buys_chunk;
+    #if OBSERVER_MODE
+    Observer observer;
+    #endif
+    
 };
+
 MemoryPool* create_MemoryPool(size_t block_size,size_t count);
 #define Create_MenoryPool(type,count) create_MemoryPool(sizeof(type),(count));
 #endif
