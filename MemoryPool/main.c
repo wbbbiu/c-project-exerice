@@ -1,11 +1,19 @@
+#define _POSIX_C_SOURCE 199309L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
-#include <time.h>
+#include <sys/time.h>    // 替换为这个
+#include <time.h>        // 确保也有这个
 #include "MemoryPool.h"
 #define THREAD_NUM 8
 #define OPS_PER_THREAD 1000
+// 获取当前时间，单位纳秒
+static inline long get_time_ns(){
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000000000L + ts.tv_nsec;
+}
 typedef struct ThreadArg{
     MemoryPool *pool;
     int thread_id;
@@ -19,6 +27,97 @@ typedef struct Grade{
     int id;
     int math_score,English_score,Chinese;
 }Grade;
+void benchmark_test(){
+    printf("benchmark测试-----------------\n");
+    
+    const int COUNT = 100000;  // 测试次数
+    long start, end;
+    
+    // ===== 测试内存池 =====
+    MemoryPool *pool = Create_MenoryPool(Grade, 64);
+    Grade *ptrs[64];
+    
+    start = get_time_ns();
+    for(int i = 0; i < COUNT; i++){
+        // 填满一个chunk然后全部释放，模拟真实使用场景
+        for(int j = 0; j < 64; j++){
+            ptrs[j] = pool->opt.alloc(pool);
+        }
+        for(int j = 0; j < 64; j++){
+            pool->opt.free(pool, ptrs[j]);
+        }
+    }
+    end = get_time_ns();
+    
+    long pool_total = end - start;
+    long pool_avg = pool_total / (COUNT * 64);
+    printf("内存池: 总耗时=%ldms 单次alloc平均=%ldns\n",
+           pool_total/1000000, pool_avg);
+    
+    pool->opt.destory(&pool);
+    
+    // ===== 测试系统malloc =====
+    Grade *mptrs[64];
+    
+    start = get_time_ns();
+    for(int i = 0; i < COUNT; i++){
+        for(int j = 0; j < 64; j++){
+            mptrs[j] = malloc(sizeof(Grade));
+        }
+        for(int j = 0; j < 64; j++){
+            free(mptrs[j]);
+        }
+    }
+    end = get_time_ns();
+    
+    long malloc_total = end - start;
+    long malloc_avg = malloc_total / (COUNT * 64);
+    printf("系统malloc: 总耗时=%ldms 单次alloc平均=%ldns\n",
+           malloc_total/1000000, malloc_avg);
+    
+    // ===== 计算提升比例 =====
+    printf("平均延迟提升: %.1f%%\n",
+           (double)(malloc_avg - pool_avg) / malloc_avg * 100);
+    
+    printf("benchmark测试完成-----------------\n");
+}
+void benchmark_latency_test(){
+    printf("延迟测试-----------------\n");
+    
+    const int COUNT = 10000;
+    MemoryPool *pool = Create_MenoryPool(Grade, 64);
+    
+    long pool_max = 0, malloc_max = 0;
+    long start, end, cost;
+    
+    // 内存池最大延迟
+    for(int i = 0; i < COUNT; i++){
+        start = get_time_ns();
+        Grade *g = pool->opt.alloc(pool);
+        end = get_time_ns();
+        cost = end - start;
+        if(cost > pool_max) pool_max = cost;
+        pool->opt.free(pool, g);
+    }
+    
+    // malloc最大延迟
+    for(int i = 0; i < COUNT; i++){
+        start = get_time_ns();
+        Grade *g = malloc(sizeof(Grade));
+        end = get_time_ns();
+        cost = end - start;
+        if(cost > malloc_max) malloc_max = cost;
+        free(g);
+    }
+    
+    printf("内存池最大延迟: %ldns\n", pool_max);
+    printf("malloc最大延迟: %ldns\n", malloc_max);
+    printf("最大延迟提升: %.1f%%\n",
+           (double)(malloc_max - pool_max) / malloc_max * 100);
+    
+    pool->opt.destory(&pool);
+    printf("延迟测试完成-----------------\n");
+}
 void* thread_alloc_free(void *arg){
     ThreadArg *targ = (ThreadArg*)arg;
     MemoryPool *pool = targ->pool;
@@ -139,32 +238,48 @@ void base_test(){
 
 }
 void expand_test(){
-    MemoryPool *stu_pool=Create_MenoryPool(Student,20);
-    Student *stu=stu_pool->opt.alloc(stu_pool);
-    char *name="1234578910";
-    strcpy(stu->name,name);
-    int ret=stu_pool->opt.check(stu_pool);
-    assert(!ret);
-    printf("canary检测----------------\n");
-    char* test_free=(char*)stu+1;
-    assert(!stu_pool->opt.free(stu_pool,test_free));
-    printf("magic 野指针检测----------------------\n");
-    ret=1;
-    ret=stu_pool->opt.free(stu_pool,stu);
-    assert(ret);
-    ret=stu_pool->opt.free(stu_pool,stu);
-    assert(!ret);
-    printf("double free检测----------------------\n");
-    stu=stu_pool->opt.alloc(stu_pool);
-    char *str_name="12345";
-    //注意地址是8位的需要减6才能测试
-    strcpy((char*)stu-6,str_name);
-    ret=stu_pool->opt.check(stu_pool);
-    assert(!ret);
-    printf("magic 向前检测----------------------\n");
-    stu_pool->opt.destory(&stu_pool);
-    stu_pool->opt.free(stu_pool,stu);
-    stu_pool->opt.destory(&stu_pool);
+    // canary检测
+    {
+        MemoryPool *pool = Create_MenoryPool(Student, 20);
+        Student *stu = pool->opt.alloc(pool);
+        strcpy(stu->name, "1234578910");  // 越界写
+        assert(!pool->opt.check(pool));
+        printf("canary检测通过\n");
+        pool->opt.free(pool, stu);        // 先归还
+        pool->opt.destory(&pool);         // 再销毁
+    }
+    
+    // magic野指针检测
+    {
+        MemoryPool *pool = Create_MenoryPool(Student, 20);
+        Student *stu = pool->opt.alloc(pool);
+        char *fake = (char*)stu + 1;
+        assert(!pool->opt.free(pool, fake));
+        printf("magic野指针检测通过\n");
+        pool->opt.free(pool, stu);
+        pool->opt.destory(&pool);
+    }
+    
+    // double-free检测
+    {
+        MemoryPool *pool = Create_MenoryPool(Student, 20);
+        Student *stu = pool->opt.alloc(pool);
+        assert(pool->opt.free(pool, stu));
+        assert(!pool->opt.free(pool, stu));
+        printf("double free检测通过\n");
+        pool->opt.destory(&pool);
+    }
+    
+    // magic向前越界检测
+    {
+        MemoryPool *pool = Create_MenoryPool(Student, 20);
+        Student *stu = pool->opt.alloc(pool);
+        strcpy((char*)stu - 6, "12345");
+        assert(!pool->opt.check(pool));
+        printf("magic向前检测通过\n");
+        pool->opt.free(pool, stu);
+        pool->opt.destory(&pool);
+    }
 }
 void stress_test(){
     MemoryPool *pool=Create_MenoryPool(Grade,20);
@@ -197,7 +312,7 @@ void robustness_test(){
     
     // 3. free空指针
     MemoryPool *pool = Create_MenoryPool(Student, 10);
-    assert(!MemoryPool_free(pool, NULL));
+    assert(!pool->opt.free(pool, NULL));
     
     // 4. destory NULL
     MemoryPool_destory(NULL);  // 不能崩溃
@@ -211,10 +326,12 @@ int main()
 //     base_test();
 //     printf("base_test******************************\n");
 //    expand_test();
-//    printf("expand_test******************************\n");
+//   printf("expand_test******************************\n");
 //    stress_test();
-//    printf("strss_test******************************\n");
-    // robustness_test();
-    thread_test();
+//   printf("strss_test******************************\n");
+//   robustness_test();
+//     thread_test();
+     benchmark_test();
+     benchmark_latency_test();
     return 0;
 }

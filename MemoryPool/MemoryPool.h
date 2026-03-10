@@ -6,7 +6,11 @@
 #include"mempool_port.h"
 #include"mempool_default_config.h"
 #include<stdint.h>
-
+typedef enum Chunk_State{
+    CHUNK_STATE_FULL,
+    CHUNK_STATE_EMPTY,
+    CHUNK_STATE_PARTIAL
+}Chunk_State;
 typedef struct MemoryPool MemoryPool;
 typedef struct MemoryPoolOpt MemoryPoolOpt;
 typedef struct MemoryChunk MemoryChunk;
@@ -23,7 +27,7 @@ struct TempListNode{
     uint8_t state;
     #endif
     TempListNode *next;
-    TempListNode *pre;
+    //TempListNode *pre;
     MemoryChunk *owern;
     #if MEMPOOL_MAGIC
     uint32_t magic;
@@ -43,7 +47,12 @@ struct MemoryPoolOpt{
 //数据链存放数据链
 struct MemoryChunk{
     size_t free_count;
-    TempListNode node;
+    TempListNode *freelist;
+    
+    MemoryChunk *next;
+    MemoryChunk *pre;
+    Chunk_State state;
+
     char space[];
 };
 
@@ -67,13 +76,12 @@ struct MemoryPool{
     size_t block_num;
     size_t chunk_num;
     size_t chunk_idle;
-    TempListNode *freelist;
-    TempListNode *free_chunk;
-    TempListNode *buys_chunk;
+    MemoryChunk *parttical_chunk;//部分可用状态
+    MemoryChunk *free_chunk;//全空闲状态
+    MemoryChunk *buys_chunk;//全忙碌状态不可用
     #if OBSERVER_MODE
     Observer observer;
     #endif
-    
 };
 
 MemoryPool* create_MemoryPool(size_t block_size,size_t count);

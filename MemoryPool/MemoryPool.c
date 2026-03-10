@@ -8,29 +8,23 @@ int MemoryPool_free(MemoryPool*pool,void* obj);
 void MemoryPool_destory(MemoryPool**pool);
 
 //链表添加,传入添加节点
-void TempList_push(TempListNode**list,TempListNode *node);
-//链表删除指定节点
-int TempList_erase(TempListNode**list,TempListNode *node);
+ static inline void TempList_push(TempListNode**list,TempListNode *node);
 //链表弹出头结点
-TempListNode* TempList_pop(TempListNode**list);
-//
-//扩大这个内存池
-int MemoryPool_expansion(MemoryPool*pool);
+static inline TempListNode* TempList_pop(TempListNode**list);
 //缩小内存池
 int MemoryPool_lesse(MemoryPool*pool);
 
-//数据链检查更新是否空闲
-void chunk_add_idle(MemoryChunk*chunk,MemoryPool*pool);
-//数据链检查缩小
-void chunk_sub_idle(MemoryChunk*chunk,MemoryPool*pool);
 //数据链创建
-MemoryChunk *chunk_create(MemoryPool *pool);
-//销毁数据链的时候对这个空闲链表处理
-void deal_freelist(MemoryChunk *chunk,MemoryPool *pool);
-//销毁数据链
-int chunk_destory(MemoryChunk**chunk,MemoryPool *pool);
+  MemoryChunk *chunk_create(MemoryPool *pool);
 //数据链是否存在越界的检查
-int chunk_check(MemoryChunk *chunk,const MemoryPool*pool);
+static inline int chunk_check(MemoryChunk *chunk,const MemoryPool*pool);
+//访问队首
+static inline MemoryChunk* chunk_top(MemoryChunk *chunk_list);
+//弹出队首
+static inline MemoryChunk *chunk_pop(MemoryChunk **chunk_list);
+int inline chunk_push(MemoryChunk **chunk_list,MemoryChunk *chunk);
+void inline chunk_erase(MemoryChunk **chunk_list,MemoryChunk *chunk);
+static inline void chunk_model_check(MemoryChunk *chunk,MemoryPool *pool);
 //观察者模式
 int observer_init(Observer*observer,const MemoryPool *pool);
 void observer(const MemoryPool *pool);
@@ -55,9 +49,13 @@ static MemoryPoolOpt opt={
 //实现部分
 //创建内存池
 MemoryPool* create_MemoryPool(size_t block_size,size_t count){
-  if(!block_size||!count){
-    ERROR(ERR_ARGS,"block和count不能为0");
-    return 0;
+  if(!block_size){
+    ERROR(ERR_ARGS,"block不能为0");
+    return NULL;
+  }
+  if(count<2){
+    ERROR(ERR_ARGS,"count小于2没有意义");
+    return NULL;
   }
   //创建内存池
       MemoryPool *pool=malloc(sizeof(MemoryPool));
@@ -68,7 +66,7 @@ MemoryPool* create_MemoryPool(size_t block_size,size_t count){
       //初始化各种信息
       pool->block_num=count;
       pool->block_size=block_size;
-      pool->freelist=NULL;
+      pool->parttical_chunk=NULL;
       pool->free_chunk=NULL;
       pool->buys_chunk=NULL;
       pool->opt=opt;
@@ -91,47 +89,44 @@ MemoryPool* create_MemoryPool(size_t block_size,size_t count){
       }
       return pool;
 }
-//
 //获取一个对象的内存
 void* MemoryPool_alloc(MemoryPool*pool){
     if(!pool){
         ERROR(ERR_PTR_NULL);
         return NULL;
       }
-      //取出空闲节点
-      TempListNode*node=TempList_pop(&pool->freelist);
-      //如果没有空闲开始扩充
-      if(!node){
-        int ret=MemoryPool_expansion(pool);
-        if(!ret){
-          return NULL;
-        }
-        node=TempList_pop(&pool->freelist);
+      TempListNode*node=NULL;
+      pool_enter_critical();
+      MemoryChunk *chunk=chunk_top(pool->parttical_chunk);//先从部分空闲拿取
+      if(!chunk){
+        chunk=chunk_top(pool->free_chunk);//否则从这个全空空闲中拿取
       }
-      //找到所属数据链
-      MemoryChunk *chunk=node->owern;
-      pool_enter_critical();//11111111111111
-      //数据链空闲内存-1
-      chunk->free_count--;
-      #if MEMPOOL_CHECK_FREE
-      node->state=0;
-      #endif
-      int should_sub=0;
-      if(chunk->free_count==pool->block_num-1){
-        pool->chunk_idle--;
-        should_sub=1;
+      if(chunk){//有数据链就取出
+        node=TempList_pop(&chunk->freelist);
+        #if MEMPOOL_CHECK_FREE
+        node->state=0;
+        #endif
+        if(node) chunk->free_count--;
+        chunk_model_check(chunk,pool);
       }
-      pool_exit_critical();//000000000000000000
-      if(should_sub){
-        TempList_erase(&pool->free_chunk,&chunk->node);
-        TempList_push(&pool->buys_chunk,&chunk->node);
+        //修改空闲数，以及这个allo数
+        #if OBSERVER_MODE 
+        pool->observer.alloc_count++;
+        pool->observer.free_block_count--;
+        #endif
+      pool_exit_critical();
+      if(!node){//取法取出需要拓展
+        chunk=chunk_create(pool);
+        pool_enter_critical();
+        node=TempList_pop(&chunk->freelist);
+        #if MEMPOOL_CHECK_FREE
+        node->state=0;
+        #endif
+        if(node) chunk->free_count--;
+        chunk_model_check(chunk,pool);
+        pool_exit_critical();
       }
-      //修改空闲数，以及这个allo数
-      #if OBSERVER_MODE 
-      pool->observer.alloc_count++;
-      pool->observer.free_block_count--;
-      #endif
-     
+    
      return (void*)((char*)node+sizeof(TempListNode));
 }
 //获取释放一个对象的内存，传入对象指针
@@ -167,30 +162,22 @@ int MemoryPool_free(MemoryPool*pool,void* obj){
       }
       node->state=1;
       #endif
-      //所属者空闲+1
-      chunk->free_count++;
       //状态返回
       node->magic=MAGIC;
       uint32_t *canary=(uint32_t*)((char*)obj+pool->block_size);
       *canary=CANARY;
-      int should_add=0;
-      if(chunk->free_count==pool->block_num){
-        pool->chunk_idle++;
-        should_add=1;
-      }
+      //所属者空闲+1
+      chunk->free_count++;
       //放回
-      pool_exit_critical();//000000000000000000
-      TempList_push(&pool->freelist,node);
-     if(should_add){
-      TempList_erase(&pool->buys_chunk,&chunk->node);
-      TempList_push(&pool->free_chunk,&chunk->node);
-      MemoryPool_lesse(pool);
-     }
-      //free数以及这个空闲块个数
+      chunk_model_check(chunk,pool);//重新检查状态
+      TempList_push(&chunk->freelist,node);//放回到chunk的空闲
       #if OBSERVER_MODE
       pool->observer.free_count++;
       pool->observer.free_block_count++;
       #endif
+      pool_exit_critical();//000000000000000000
+       MemoryPool_lesse(pool);
+      //free数以及这个空闲块个数
       
       return 1;
 }
@@ -199,18 +186,24 @@ void MemoryPool_destory(MemoryPool**pool){
     if(!pool||!(*pool)){
         return ;
     }
-   
 // 销毁前打印数据
-    if((*pool)->chunk_num!=(*pool)->chunk_idle){
+    if((*pool)->chunk_num!=(*pool)->chunk_idle&&(*pool)->observer.block_current_count!=(*pool)->observer.free_block_count){
       ERROR(ERR_OPT,"当前内存池有未归还资源");
       return ;
     }
-    
      pool_check((const MemoryPool*)(*pool));
-     printf("check ok\n");
     while((*pool)->free_chunk){
-      TempListNode* node=TempList_pop(&(*pool)->free_chunk);
-      MemoryChunk *chunk=my_container_of(MemoryChunk,node,node);
+      MemoryChunk *chunk=chunk_pop(&(*pool)->free_chunk);
+     free(chunk);
+     chunk=NULL;
+    }
+    while((*pool)->buys_chunk){
+      MemoryChunk *chunk=chunk_pop(&(*pool)->buys_chunk);
+     free(chunk);
+     chunk=NULL;
+    }
+    while((*pool)->parttical_chunk){
+      MemoryChunk *chunk=chunk_pop(&(*pool)->parttical_chunk);
      free(chunk);
      chunk=NULL;
     }
@@ -218,104 +211,50 @@ void MemoryPool_destory(MemoryPool**pool){
     *pool=NULL;
     
 }
-int TempList_erase(TempListNode**list,TempListNode *node){
-   pool_enter_critical();
-  if(!list||!(*list)||!node){
-    ERROR(ERR_EMPTY);
-    pool_exit_critical();
-    return 0;
-  }
-  if((*list)==node||node->pre==NULL){
-    pool_exit_critical();
-    TempList_pop(list);
-    return 1;
-  }else{
-    TempListNode *pre=node->pre;
-    if(node->next) node->next->pre=pre;
-    if(pre->next) pre->next=node->next;
-    node->next=NULL;
-    node->pre=NULL;
-    pool_exit_critical();
-  }
-  return 1;
-}
+
 //链表添加,传入添加节点
 void TempList_push(TempListNode**list,TempListNode *node){
-  pool_enter_critical();
   if(!node||!list){
     ERROR(ERR_PTR_NULL);
-    pool_exit_critical();
     return ;
   }
-  
-     node->pre=NULL;
-     if((*list)) (*list)->pre=node;
     node->next=(*list);
     (*list)=node;
-    pool_exit_critical();//11111111111111
-  
-  
 }
 //链表删除
 TempListNode* TempList_pop(TempListNode**list){
-  pool_enter_critical();
     if(!list){
        ERROR(ERR_EMPTY);
-       pool_exit_critical();
        return NULL;
     }
-    if(!(*list)){
-      pool_exit_critical();
-      return NULL;
-    }
     TempListNode *obj=(*list);
-    (*list)=obj->next;
-    if((*list)) (*list)->pre=NULL;
+    if(obj)(*list)=obj->next;
+    else (*list)=NULL;
     obj->next=NULL;
-    obj->pre=NULL;
-    pool_exit_critical();
     return obj;
-}
-int MemoryPool_expansion(MemoryPool*pool){
-       MemoryChunk*chunk=chunk_create(pool);
-       if(!chunk){
-        ERROR(ERR_OPT,"无法创建数据链");
-        return 0;
-       }
-     if(!pool->freelist){
-      ERROR(ERR_OPT,"严重错误,创建了chunk无法插入使用");
-      return 0;
-     }
-     return 1;
-}
-void chunk_add_idle(MemoryChunk*chunk,MemoryPool*pool){
-  //放会之后如果全空闲
-      TempList_erase(&pool->buys_chunk,&chunk->node);
-      TempList_push(&pool->free_chunk,&chunk->node);
-      MemoryPool_lesse(pool);
-}
-void chunk_sub_idle(MemoryChunk*chunk,MemoryPool*pool){
-  //本来是全新空闲拿取一个之后就满足这个条件
- 
-  pool_enter_critical();
-  if(chunk->free_count==pool->block_num-1){
-    pool->chunk_idle--;
-    pool_exit_critical();
-    TempList_erase(&pool->free_chunk,&chunk->node);
-    TempList_push(&pool->buys_chunk,&chunk->node);
-    return ;
- }
- pool_exit_critical();
- 
 }
 //缩小内存池
 int MemoryPool_lesse(MemoryPool*pool){
     //此时删除一个
-      TempListNode *delete_node=TempList_pop(&pool->free_chunk);
-      if(delete_node){
-        MemoryChunk *delete_chunk=my_container_of(MemoryChunk,node,delete_node);
-        chunk_destory(&delete_chunk,pool);
+    pool_enter_critical();
+    if(pool->chunk_idle>1){
+      MemoryChunk *delete_chunk=chunk_pop(&pool->free_chunk);
+      if(delete_chunk){
+        pool->chunk_num--;
+        pool->chunk_idle--;
       }
+      #if OBSERVER_MODE
+      pool->observer.chunk_current_count--;
+      pool->observer.block_current_count-=pool->block_num;
+      pool->observer.free_block_count-=pool->block_num;
+      #endif
+      pool_exit_critical();
+      free(delete_chunk);
+      delete_chunk=NULL;
+    }else{
+      pool_exit_critical();
+    }
+    
       return 1;
 }
 MemoryChunk *chunk_create(MemoryPool *pool){
@@ -323,7 +262,6 @@ MemoryChunk *chunk_create(MemoryPool *pool){
     ERROR(ERR_PTR_NULL);
     return NULL;
    }
-    
     size_t canary_size=0;
     #if MEMPOOL_CANARY
     canary_size=sizeof(uint32_t);
@@ -354,17 +292,16 @@ MemoryChunk *chunk_create(MemoryPool *pool){
       uint32_t *canary=(uint32_t*)((char*)node+sizeof(TempListNode)+pool->block_size);
       *canary=CANARY;
       #endif
+      TempList_push(&chunk->freelist,node);
       pool_exit_critical();//000000000000000000
-      TempList_push(&pool->freelist,node);
-     
+   
     }
     
-    TempList_push(&pool->free_chunk,&chunk->node);
     pool_enter_critical();//11111111111111
     chunk->free_count=pool->block_num;
-    pool->chunk_idle++;
     pool->chunk_num++;
-    pool_exit_critical();//000000000000000000
+    chunk->state=CHUNK_STATE_PARTIAL;
+    chunk_push(&pool->parttical_chunk,chunk);
     #if OBSERVER_MODE
     pool->observer.chunk_current_count++;
     pool->observer.chunk_peak_count=MAX(pool->observer.chunk_peak_count,pool->observer.chunk_current_count);
@@ -372,53 +309,10 @@ MemoryChunk *chunk_create(MemoryPool *pool){
     pool->observer.free_block_count+=pool->block_num;
     pool->observer.block_peak_count=MAX(pool->observer.block_current_count,pool->observer.block_peak_count);
     #endif
-   
-  
+    pool_exit_critical();//000000000000000000
     return chunk;
 }
-int chunk_destory(MemoryChunk**chunk,MemoryPool *pool){
-       if(!(*chunk)||!pool){
-        ERROR(ERR_PTR_NULL);
-        return 0;
-       }
-  
-       //这个要释放的数据链要先从这个空闲链表中删除
-       deal_freelist(*chunk,pool);
-       //释放这个数据链
-       
-       pool_enter_critical();//11111111111111
-      if((*chunk)){
-        free(*chunk);
-       *chunk=NULL;
-       pool->chunk_num--;
-       pool->chunk_idle--;
-      }
-       pool_exit_critical();//000000000000000000
-       #if OBSERVER_MODE
-       pool->observer.chunk_current_count--;
-       pool->observer.block_current_count-=pool->block_num;
-       pool->observer.free_block_count-=pool->block_num;
-       #endif
-       return 1;
-}
-void deal_freelist(MemoryChunk *chunk,MemoryPool *pool){
-  if(!chunk){
-    ERROR(ERR_PTR_NULL);
-    return ;
-  }
-  size_t canary_size=0;
-    #if MEMPOOL_CANARY
-    canary_size=sizeof(uint32_t);
-    #endif
-    //每个节点的跳跃就是节点+数据+canary
-    size_t junp=sizeof(TempListNode)+pool->block_size+canary_size;
-    //每个节点需要设置这个magic和这个canary
-    for(int i=0;i<pool->block_num;i++){
-      //第一个就是从space开始然后每次跳跃i个跳跃点
-      TempListNode *node=(TempListNode*)((char*)chunk->space+i*junp);
-      TempList_erase(&pool->freelist,node);
-    }
-}
+
 int chunk_check(MemoryChunk *chunk,const MemoryPool *pool){
   if(!chunk){
     ERROR(ERR_PTR_NULL);
@@ -434,7 +328,6 @@ int chunk_check(MemoryChunk *chunk,const MemoryPool *pool){
     //每个节点需要设置这个magic和这个canary
     for(int i=0;i<pool->block_num;i++){
       //第一个就是从space开始然后每次跳跃i个跳跃点
-      
       TempListNode *node=(TempListNode*)((char*)chunk->space+i*junp);
       //设置这个magic
       pool_enter_critical();//11111111111111
@@ -485,20 +378,117 @@ void observer(const MemoryPool *pool){
 int pool_check(const MemoryPool*pool){
   //检查是否被破坏
   #if MEMPOOL_CANARY||MEMPOOL_MAGIC
-  TempListNode *cur =pool->free_chunk;
-  while(cur){
-    MemoryChunk *chunk =my_container_of(MemoryChunk,node,cur);
+  MemoryChunk *chunk =pool->free_chunk;
+  while(chunk){
     int ret=chunk_check(chunk,pool);
     if(ret==0) return ret;
-    cur=cur->next;
+    chunk=chunk->next;
   }
-  cur =pool->buys_chunk;
-  while(cur){
-    MemoryChunk *chunk =my_container_of(MemoryChunk,node,cur);
+  chunk =pool->buys_chunk;
+  while(chunk){
     int ret=chunk_check(chunk,pool);
     if(ret==0) return ret;
-    cur=cur->next;
+    chunk=chunk->next;
+  }
+  chunk =pool->parttical_chunk;
+  while(chunk){
+    int ret=chunk_check(chunk,pool);
+    if(ret==0) return ret;
+    chunk=chunk->next;
   }
   return 1;
   #endif
+}
+MemoryChunk* chunk_top(MemoryChunk *chunk_list){
+  MemoryChunk *chunk=chunk_list;
+  return chunk;
+}
+//弹出队首
+MemoryChunk *chunk_pop(MemoryChunk **chunk_list){
+  if(!chunk_list){
+    ERROR(ERR_PTR_NULL);
+    return NULL;
+  }
+  MemoryChunk *chunk=(*chunk_list);
+  if(chunk)(*chunk_list)=chunk->next;
+  else (*chunk_list)=NULL;
+  if(chunk->next) chunk->next->pre=NULL;
+  return chunk;
+}
+int chunk_push(MemoryChunk **chunk_list,MemoryChunk *chunk){
+   if(!chunk_list||!chunk){
+    ERROR(ERR_PTR_NULL);
+    return 0;
+   }
+   if(*chunk_list) (*chunk_list)->pre=chunk;
+   chunk->next=(*chunk_list);
+   (*chunk_list)=chunk;
+   return 1;
+}
+void chunk_model_check(MemoryChunk *chunk,MemoryPool *pool){
+
+  Chunk_State old_state,new_state;
+  old_state=chunk->state;
+  new_state=old_state;
+  if(chunk->free_count==pool->block_num-1){
+      new_state=CHUNK_STATE_PARTIAL;
+  }
+  else if(chunk->free_count==0){
+    new_state=CHUNK_STATE_FULL;
+  }
+  else if(chunk->free_count==pool->block_num){
+    new_state=CHUNK_STATE_EMPTY;
+  }
+  chunk->state=new_state;
+  if(old_state==new_state){
+   
+    return ;
+  }
+  // 先根据old_state从旧链表摘除
+switch(old_state){
+  case CHUNK_STATE_EMPTY:
+      chunk_erase(&pool->free_chunk, chunk);
+      pool->chunk_idle--;
+      break;
+  case CHUNK_STATE_PARTIAL:
+      chunk_erase(&pool->parttical_chunk, chunk);
+      break;
+  case CHUNK_STATE_FULL:
+      chunk_erase(&pool->buys_chunk, chunk);
+      break;
+}
+
+// 再根据new_state加入新链表
+switch(new_state){
+  case CHUNK_STATE_EMPTY:
+      chunk_push(&pool->free_chunk, chunk);
+      pool->chunk_idle++;
+      break;
+  case CHUNK_STATE_PARTIAL:
+      chunk_push(&pool->parttical_chunk, chunk);
+      break;
+  case CHUNK_STATE_FULL:
+      chunk_push(&pool->buys_chunk, chunk);
+      break;
+}
+ 
+}
+void chunk_erase(MemoryChunk **chunk_list,MemoryChunk *chunk){
+  if(!chunk_list)
+  {
+    ERROR(ERR_PTR_NULL);
+    return ;
+  }
+  if(!chunk){
+   return;
+  }
+  if((*chunk_list)==chunk){
+    (*chunk_list)=chunk->next;
+    if((*chunk_list)) (*chunk_list)->pre=NULL;
+  }else{
+    if(chunk->next)
+  chunk->next->pre=chunk->pre;
+  if(chunk->pre)
+  chunk->pre->next=chunk->next;
+  }
 }
