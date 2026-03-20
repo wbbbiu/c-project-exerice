@@ -1,0 +1,69 @@
+#define MAX_IFACE 4
+#define MAX_CACHE 128
+struct RowSocket{
+    uint8_t is_shut;
+    uint8_t inface_count;
+    int socket_fd;
+    MacInfo info[MAX_IFACE];
+    Cache cachelist[MAX_CACHE];
+    uint_8 cache_write;
+}
+struct MacInfo{
+     unsigned char mac[6];mac地址
+    uint32_t index;标识
+    unsigned char mask[4];子网掩码
+     unsigned char ip[4];ip
+}
+struct Cache{
+    unsigned char mac[6];
+    unsigned char ip[4];
+}
+RowSocket.c 原始套接字的使用包含这个原始套接字的接受发送
+
+Init函数:
+创建socket,使用这个ioctl获取网卡信息存储到这个ifconf中,在读取到这个ifreq数组中
+我们需要获取每个网卡和ip的信息我们发送的时候需要,网卡mac地址,网卡ip,网卡的子网掩码，网卡标识
+返回RowSocket
+Read函数:
+parameter:socket,RowSocket
+return:char *接收内容
+Send:
+parameter:socket,addr
+return:发送多少字节
+Close函数:
+关闭这个文件描述符,释放空间,保存cache
+
+JudgeType.c 用于判断这个接受到的套接字的类型
+Judge函数
+parameter: char* socket 
+return:enum 判断这个套接字通信类型返回类型
+
+ArpDeal 发送和解析这个Arp请求
+Recv函数:刷新cache
+parameter:char* socket 
+require函数:回应请求 发送mac
+parameter: char* socket 
+
+Transmit 转发转发这个ip包
+transmit函数:根据接收方ip的掩码找到对于mac,更改mac
+parameter:char * 目的ip子网掩码
+
+
+ConfigOpt 用来读取和保存这个配置文件和读取和保存这个arp缓存文件
+Save_Config
+parameter:RowSocket*
+Read_Config
+parameter:RowSocket*
+Save_Cache:
+parameter:RowSocket*
+Read_Cache:
+parameter:RowSocket*
+
+OptListen 用来监听这个用户的输入
+start 启动
+stop 暂停
+block-ip 拉黑
+pass_ip 恢复
+show 展示
+backlist 黑名单
+mac_cache mac地址缓存
