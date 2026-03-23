@@ -73,8 +73,11 @@ uint32_t ArpHash_Insert(ArpHash *arphash,uint32_t ip,unsigned char *mac){
     uint32_t h1=hash1(ip);
     uint32_t h2=hash2(ip);
     uint32_t index=h1;
+    #if TEST_DEBUG
     printf("插入的ip:");
     Pri_ip(ip);
+      #endif
+    
      for(int i=0;i<CHACE_SIZE;i++){
       ArpEntry *entry=&arphash->hash_table[index];
       if(entry->state==EMPTY||entry->state==DELETE){//如果是空的，有新的加入
@@ -190,7 +193,7 @@ int ArpHash_Load(ArpHash *hash){
   while(fgets(buf,sizeof(buf),file)){
    char *line =buf;
    while(*line&&isspace((*line))) line++;
-   if(buf[0]=='#'||buf[0]=='\n'){
+   if(*line=='#'||*line=='\n'){
        continue;
    }
    buf[strlen(buf)-1]='\0';
@@ -213,11 +216,14 @@ int ArpHash_Load(ArpHash *hash){
        continue;
    }
    if(hash->opt.Insert(hash,ip,mac)<0){
+    
        printf("加入hash失败");
    }else{
-       printf("加入成功：---");
-       // printf("%u\n",ip);
-       printf("%s %s\n",ip_buf,mac_buf);
+    #if TEST_DEBUG
+      printf("加入成功：---");
+      printf("%s %s\n",ip_buf,mac_buf);
+    #endif
+       
    }
   }
   fclose(file);
@@ -225,7 +231,7 @@ int ArpHash_Load(ArpHash *hash){
 }
 int ArpHash_Store(ArpHash *hash){
    //打开缓存文件
-   FILE *file=fopen("./Cache1.txt","w+");
+   FILE *file=fopen(CACHE_PATH,"w+");
    if(!file){
     ERROR(ERR_OPT);
     return 0;

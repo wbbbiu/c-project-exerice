@@ -1,5 +1,27 @@
 #include"base/RowSocket.h"
 //初始化获取这个网卡信息
+int RowShow(RowSocket *soc){
+    if(!soc){
+        ERROR(ERR_PTR_NULL);
+        return 0;
+    }
+    for (int i = 0; i < soc->iface_count; i++)
+    {
+        char buf[20];
+        printf("IP: %s\n", inet_ntop(AF_INET,&soc->infos[i].ip,buf,sizeof(buf)));
+        printf("Netmask: %s\n", inet_ntop(AF_INET,&soc->infos[i].mask,buf,sizeof(buf)));
+        printf("Index: %d\n", soc->infos[i].id);
+        printf("MAC: %02x:%02x:%02x:%02x:%02x:%02x\n\n",
+            soc->infos[i].mac[0],
+            soc->infos[i].mac[1],
+            soc->infos[i].mac[2],
+            soc->infos[i].mac[3],
+            soc->infos[i].mac[4],
+            soc->infos[i].mac[5]);
+    }
+    return 1;
+    
+}
  static int NetWork_Card_Init(RowSocket *row){
     //1.创建一个套接字
     int socketfd=socket(AF_INET,SOCK_STREAM,0);
@@ -16,7 +38,7 @@
     for(int i=0;i<row->iface_count;i++){//每个网卡我们在依次获得详细信息
         if(ioctl(socketfd,SIOCGIFADDR,&reqs[i])==0){//获取网卡tp地址
             struct sockaddr_in* ip = (struct sockaddr_in*)&reqs[i].ifr_addr;
-        printf("IP: %s---%u-----%u\n", inet_ntoa(ip->sin_addr),ip->sin_addr.s_addr,ntohl(ip->sin_addr.s_addr));
+        printf("IP: %s\n", inet_ntoa(ip->sin_addr));
         row->infos[i].ip=ntohl(ip->sin_addr.s_addr);
         }else{
             ERROR(ERR_OPT,"ip获取失败");

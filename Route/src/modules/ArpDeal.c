@@ -71,7 +71,10 @@ uint32_t Arp_Response_Deal(RowSocket *row,ArpHash *hash,char *data){
       uint32_t des_ip;
       memcpy(&des_ip,data+38,4);
       des_ip=ntohl(des_ip);
+      #if TEST_DEBUG
       Pri_ip(des_ip);
+      #endif
+     
       int des_index=-1;
       //确认接受方是否是路由器
       for(int i=0;i<row->iface_count;i++){
@@ -99,9 +102,6 @@ void Arp_Request_Send(RowSocket *row,uint32_t ip){
      memset(buf,0,sizeof(buf));
      
      int des_index=-1;
-     //找到对应在同一子网的网卡下标
-     Pri_ip(ip);
-     printf("网卡数目:%d \n",row->iface_count);
     for(int i=0;i<row->iface_count;i++){
         if((ip&row->infos[i].mask)==(row->infos[i].ip&row->infos[i].mask)){
                 des_index=i;
@@ -139,6 +139,8 @@ void Arp_Request_Send(RowSocket *row,uint32_t ip){
         ERROR(ERR_OPT,"发送出现问题");
         return ;
     }else{
+        #if TEST_DEBUG
         printf("arp请求发送成功\n");
+      #endif
     }
 }

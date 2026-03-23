@@ -6,10 +6,14 @@
 #include"modules/ArpDeal.h"
 #include"modules/JudgeType.h"
 #include"modules/Transmit.h"
+#include"base/BackList.h"
+#include"modules/Cmd.h"
+#include"base/NAT.h"
 typedef struct RouteContext{
     RowSocket rowsoc;
     ArpHash hash;
     Pendings pendings;
+    BackList list;
 }RouteContext;
 RouteContext *CreateRouteContext();
 void CloseRouteContext(RouteContext **context);

@@ -36,5 +36,5 @@ void RowSocketClose(RowSocket **soc);
 int RowRead(RowSocket *row_socket,char *buf,size_t size_);
 //使用原始套接字发送
 int RowSend(RowSocket *rowsocket,unsigned char *des_mac,uint32_t ip,char *data,int data_len);
-
+int RowShow(RowSocket *soc);
 #endif

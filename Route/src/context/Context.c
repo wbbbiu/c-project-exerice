@@ -4,6 +4,7 @@ RouteContext *CreateRouteContext(){
     ArpHash_Init(&context->hash);
     Pending_Init(&context->pendings);
     RowSocket_Init(&context->rowsoc);
+    BackList_Init(&context->list);
     return context;
 }
 void CloseRouteContext(RouteContext **context){
@@ -11,6 +12,7 @@ void CloseRouteContext(RouteContext **context){
         ERROR(ERR_PTR_NULL);
         return ;
     }
+    ArpHash_Store(&(*context)->hash);
     free(*context);
     *context=NULL;
 }
