@@ -1,8 +1,9 @@
-build/Cmd.o: src/modules/Cmd.c include/modules/Cmd.h \
- include/base/BackList.h include/project_def.h /root/mylib/Error.h \
- include/base/RowSocket.h
-include/modules/Cmd.h:
-include/base/BackList.h:
+build/Cmd.o: src/Modules/Cmd.c include/Modules/Cmd.h \
+ include/Base/BackList.h include/project_def.h /root/mylib/Error.h \
+ include/Base/BackListConfig.h include/Base/Route.h
+include/Modules/Cmd.h:
+include/Base/BackList.h:
 include/project_def.h:
 /root/mylib/Error.h:
-include/base/RowSocket.h:
+include/Base/BackListConfig.h:
+include/Base/Route.h:

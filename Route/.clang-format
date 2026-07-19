@@ -1,0 +1,12 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 120
+BreakBeforeBraces: Linux        # 函数大括号换行，嵌入式C常见风格
+AllowShortIfStatementsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+IndentCaseLabels: true
+SpaceBeforeParens: ControlStatements
+PointerAlignment: Right          # int *p 还是 int* p，嵌入式圈更多用 Right
+SortIncludes: false              # 嵌入式头文件顺序有依赖关系，别让它乱排

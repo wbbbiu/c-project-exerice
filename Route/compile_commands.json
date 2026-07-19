@@ -1,0 +1,305 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/main.o",
+      "src/main.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/main.c",
+    "output": "/root/c_code/exerice/try/Route/build/main.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/DebugTool.o",
+      "src/DebugTool.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/DebugTool.c",
+    "output": "/root/c_code/exerice/try/Route/build/DebugTool.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Context.o",
+      "src/Context/Context.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Context/Context.c",
+    "output": "/root/c_code/exerice/try/Route/build/Context.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/ArpDeal.o",
+      "src/Modules/ArpDeal.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Modules/ArpDeal.c",
+    "output": "/root/c_code/exerice/try/Route/build/ArpDeal.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/JudgeType.o",
+      "src/Func/JudgeType.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Func/JudgeType.c",
+    "output": "/root/c_code/exerice/try/Route/build/JudgeType.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/ArpFunc.o",
+      "src/Func/ArpFunc.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Func/ArpFunc.c",
+    "output": "/root/c_code/exerice/try/Route/build/ArpFunc.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Packet_Modify.o",
+      "src/Func/packet_modify.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Func/packet_modify.c",
+    "output": "/root/c_code/exerice/try/Route/build/Packet_Modify.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Transmit.o",
+      "src/Modules/Transmit.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Modules/Transmit.c",
+    "output": "/root/c_code/exerice/try/Route/build/Transmit.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/BackList.o",
+      "src/Base/BackList.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/BackList.c",
+    "output": "/root/c_code/exerice/try/Route/build/BackList.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/NAT.o",
+      "src/Base/NAT.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/NAT.c",
+    "output": "/root/c_code/exerice/try/Route/build/NAT.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/ICMP.o",
+      "src/Base/ICMP.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/ICMP.c",
+    "output": "/root/c_code/exerice/try/Route/build/ICMP.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Route.o",
+      "src/Base/Route.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/Route.c",
+    "output": "/root/c_code/exerice/try/Route/build/Route.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/MacHash.o",
+      "src/Base/MacHash.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/MacHash.c",
+    "output": "/root/c_code/exerice/try/Route/build/MacHash.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Pending.o",
+      "src/Base/Pending.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Base/Pending.c",
+    "output": "/root/c_code/exerice/try/Route/build/Pending.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Cmd.o",
+      "src/Modules/Cmd.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Modules/Cmd.c",
+    "output": "/root/c_code/exerice/try/Route/build/Cmd.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-Iinclude",
+      "-I/root/mylib",
+      "-Wall",
+      "-g",
+      "-DTEST_DEBUG",
+      "-fsanitize=address",
+      "-fsanitize=undefined",
+      "-c",
+      "-o",
+      "build/Core_Handler.o",
+      "src/Controller/Core_Handler.c"
+    ],
+    "directory": "/root/c_code/exerice/try/Route",
+    "file": "/root/c_code/exerice/try/Route/src/Controller/Core_Handler.c",
+    "output": "/root/c_code/exerice/try/Route/build/Core_Handler.o"
+  }
+]
