@@ -1,0 +1,7 @@
+#ifndef MAC_HASH_CONFIG_H
+#define MAC_HASH_CONFIG_H
+#define ARP_CACHE_MAX 1505
+#define ARP_CACHE_SIZE 3079
+#define ARP_CACHE_MOD1 3067
+#define ARP_CACHE_MOD2 3061
+#endif
